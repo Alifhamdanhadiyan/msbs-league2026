@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>MSBS League</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<style>
+*{box-sizing:border-box;font-family:Segoe UI,Arial}
+body{
+margin:0;
+min-height:100vh;
+color:#fff;
+background:linear-gradient(180deg,#1a0b4f,#4a2bbf);
+}
+
+h1,h2{margin:0}
+
+.center{display:flex;justify-content:center;align-items:center}
+.hidden{display:none}
+
+header{
+text-align:center;
+padding:20px 10px;
+font-size:28px;
+font-weight:700;
+letter-spacing:1px;
+}
+
+.menuSport{
+display:flex;
+justify-content:center;
+gap:20px;
+margin:40px 0 10px 0;
+flex-wrap:wrap;
+}
+
+.btnSport{
+padding:16px 36px;
+border-radius:18px;
+border:none;
+color:white;
+font-size:18px;
+cursor:pointer;
+background:linear-gradient(90deg,#4f8cff,#9b5cff);
+}
+
+.section{
+max-width:1100px;
+margin:auto;
+padding:20px;
+}
+
+.topBar{
+display:flex;
+justify-content:space-between;
+align-items:center;
+margin-bottom:20px;
+flex-wrap:wrap;
+gap:10px;
+}
+
+.tabs{
+display:flex;
+gap:12px;
+margin-bottom:15px;
+flex-wrap:wrap;
+}
+
+.tab{
+flex:1;
+min-width:140px;
+padding:12px;
+text-align:center;
+border-radius:14px;
+cursor:pointer;
+background:#2c2565;
+}
+
+.tab.active{
+background:linear-gradient(90deg,#4f8cff,#9b5cff);
+}
+
+.panel{
+background:rgba(0,0,0,.25);
+border-radius:18px;
+padding:16px;
+}
+
+table{
+width:100%;
+border-collapse:collapse;
+margin-top:10px;
+}
+
+th,td{
+padding:8px;
+text-align:center;
+}
+
+th{
+background:rgba(0,0,0,.35);
+}
+
+.teamCell{
+display:flex;
+align-items:center;
+gap:10px;
+justify-content:flex-start;
+}
+
+.teamCell img{
+width:26px;height:26px;border-radius:50%;object-fit:cover;
+}
+
+.small{
+opacity:.8;
+font-size:13px;
+margin-top:10px;
+}
+
+.adminBtn{
+padding:10px 18px;
+border:none;
+border-radius:14px;
+background:linear-gradient(90deg,#4f8cff,#9b5cff);
+color:#fff;
+cursor:pointer;
+}
+
+.modal{
+position:fixed;
+inset:0;
+background:rgba(0,0,0,.6);
+display:flex;
+align-items:center;
+justify-content:center;
+z-index:99;
+}
+
+.modalBox{
+background:#2a2470;
+padding:25px;
+border-radius:18px;
+width:320px;
+}
+
+.modalBox input,select{
+width:100%;
+padding:8px;
+margin:6px 0;
+border-radius:8px;
+border:none;
+}
+
+.modalBox button{
+width:100%;
+margin-top:8px;
+padding:10px;
+border:none;
+border-radius:10px;
+background:linear-gradient(90deg,#4f8cff,#9b5cff);
+color:white;
+cursor:pointer;
+}
+
+.matchCard{
+background:rgba(0,0,0,.25);
+padding:10px;
+border-radius:12px;
+margin-bottom:8px;
+display:flex;
+justify-content:space-between;
+flex-wrap:wrap;
+gap:5px;
+}
+
+.logoUpload input{width:100%}
+</style>
+</head>
+<body>
+
+<header>MSBS LEAGUE</header>
+
+<div id="home">
+<div class="menuSport">
+<button class="btnSport" onclick="openSport('futsal')">Klasemen Futsal</button>
+<button class="btnSport" onclick="openSport('basket')">Klasemen Basket</button>
+<button class="btnSport" onclick="openSport('voli')">Klasemen Voli</button>
+</div>
+</div>
+
+<div id="league" class="hidden section">
+
+<div class="topBar">
+<h2 id="titleLeague"></h2>
+<button class="adminBtn" onclick="openAdmin()">Mode Admin</button>
+</div>
+
+<div class="tabs">
+<div class="tab active" id="tabMatch" onclick="showTab('match')">Match Day</div>
+<div class="tab" id="tabHistory" onclick="showTab('history')">History</div>
+<div class="tab" id="tabTable" onclick="showTab('table')">Klasemen</div>
+</div>
+
+<div class="panel" id="panelMatch"></div>
+<div class="panel hidden" id="panelHistory"></div>
+<div class="panel hidden" id="panelTable"></div>
+
+<div class="small">
+W=Menang, S=Seri, L=Kalah, GM=Goal Memasukkan, GK=Goal Kemasukkan, PTS=Point
+</div>
+
+</div>
+
+<div id="modal" class="modal hidden">
+<div class="modalBox" id="modalContent"></div>
+</div>
+
+<script>
+const ADMIN_CODE="msbsleague2026";
+
+const teams=["AB","PERSIB","EXCALIBURN","COUNTERLESZ","ECLIPSE","WOLVES"];
+
+let currentSport=null;
+let admin=false;
+
+function key(s){return "msbs_"+s;}
+
+function emptyData(){
+return{
+teams:teams.map(t=>({name:t,logo:""})),
+schedule:[],
+history:[]
+}
+}
+
+function loadData(s){
+let d=localStorage.getItem(key(s));
+if(!d){
+localStorage.setItem(key(s),JSON.stringify(emptyData()));
+d=localStorage.getItem(key(s));
+}
+return JSON.parse(d);
+}
+
+function saveData(s,d){
+localStorage.setItem(key(s),JSON.stringify(d));
+}
+
+function openSport(s){
+currentSport=s;
+document.getElementById("home").classList.add("hidden");
+document.getElementById("league").classList.remove("hidden");
+admin=false;
+document.getElementById("titleLeague").innerText=
+"MSBS LEAGUE - "+s.toUpperCase();
+showTab("match");
+renderAll();
+}
+
+function showTab(t){
+["match","history","table"].forEach(x=>{
+document.getElementById("panel"+cap(x)).classList.add("hidden");
+document.getElementById("tab"+cap(x)).classList.remove("active");
+});
+document.getElementById("panel"+cap(t)).classList.remove("hidden");
+document.getElementById("tab"+cap(t)).classList.add("active");
+}
+
+function cap(x){return x.charAt(0).toUpperCase()+x.slice(1)}
+
+function renderAll(){
+renderMatch();
+renderHistory();
+renderTable();
+}
+
+function renderMatch(){
+let d=loadData(currentSport);
+let box=document.getElementById("panelMatch");
+box.innerHTML="";
+
+if(admin){
+box.innerHTML+=`
+<button class="adminBtn" onclick="formAddSchedule()">Tambah Match Day</button>
+<button class="adminBtn" onclick="formAddResult()">Input Hasil</button>
+<button class="adminBtn" onclick="formLogo()">Logo Tim</button><br><br>`;
+}
+
+if(d.schedule.length==0){
+box.innerHTML+="Belum ada Match Day";
+return;
+}
+
+d.schedule.forEach(m=>{
+box.innerHTML+=`
+<div class="matchCard">
+<div>${m.teamA} vs ${m.teamB}</div>
+<div>${m.day}, ${m.date} ${m.time}</div>
+<div>${m.scoreA==null?"-":m.scoreA+" : "+m.scoreB}</div>
+</div>`;
+});
+}
+
+function renderHistory(){
+let d=loadData(currentSport);
+let box=document.getElementById("panelHistory");
+box.innerHTML="";
+if(d.history.length==0){
+box.innerHTML+="Belum ada history";
+return;
+}
+d.history.forEach(m=>{
+box.innerHTML+=`
+<div class="matchCard">
+<div>${m.teamA} vs ${m.teamB}</div>
+<div>${m.scoreA} : ${m.scoreB}</div>
+<div>${m.date}</div>
+</div>`;
+});
+}
+
+function renderTable(){
+let d=loadData(currentSport);
+
+let stat={};
+teams.forEach(t=>{
+stat[t]={W:0,S:0,L:0,GM:0,GK:0,PTS:0};
+});
+
+d.history.forEach(m=>{
+let A=stat[m.teamA];
+let B=stat[m.teamB];
+
+A.GM+=m.scoreA;A.GK+=m.scoreB;
+B.GM+=m.scoreB;B.GK+=m.scoreA;
+
+if(m.scoreA>m.scoreB){
+A.W++;B.L++;A.PTS+=3;
+}else if(m.scoreA<m.scoreB){
+B.W++;A.L++;B.PTS+=3;
+}else{
+A.S++;B.S++;A.PTS++;B.PTS++;
+}
+});
+
+let box=document.getElementById("panelTable");
+
+let html=`<table>
+<tr>
+<th>Tim</th><th>W</th><th>S</th><th>L</th>
+<th>GM</th><th>GK</th><th>PTS</th>
+</tr>`;
+
+d.teams.forEach(t=>{
+let s=stat[t.name];
+html+=`
+<tr>
+<td class="teamCell">
+${t.logo?`<img src="${t.logo}">`:""}
+${t.name}
+</td>
+<td>${s.W}</td>
+<td>${s.S}</td>
+<td>${s.L}</td>
+<td>${s.GM}</td>
+<td>${s.GK}</td>
+<td>${s.PTS}</td>
+</tr>`;
+});
+
+html+="</table>";
+box.innerHTML=html;
+}
+
+function openAdmin(){
+document.getElementById("modal").classList.remove("hidden");
+document.getElementById("modalContent").innerHTML=`
+<h3>ADMIN ACCESS</h3>
+<input id="code" type="password" placeholder="Enter Admin Code">
+<button onclick="checkAdmin()">Login</button>`;
+}
+
+function checkAdmin(){
+let c=document.getElementById("code").value;
+if(c===ADMIN_CODE){
+admin=true;
+closeModal();
+renderAll();
+}else alert("Kode salah");
+}
+
+function closeModal(){
+document.getElementById("modal").classList.add("hidden");
+}
+
+function formAddSchedule(){
+let d=loadData(currentSport);
+let opt=teams.map(t=>`<option>${t}</option>`).join("");
+document.getElementById("modal").classList.remove("hidden");
+document.getElementById("modalContent").innerHTML=`
+<h3>Tambah Match Day</h3>
+<select id="a">${opt}</select>
+<select id="b">${opt}</select>
+<input id="day" placeholder="Hari">
+<input id="date" placeholder="Tanggal">
+<input id="time" placeholder="Jam">
+<button onclick="saveSchedule()">Simpan</button>`;
+}
+
+function saveSchedule(){
+let d=loadData(currentSport);
+let m={
+teamA:a.value,teamB:b.value,
+day:day.value,date:date.value,time:time.value,
+scoreA:null,scoreB:null
+};
+d.schedule.push(m);
+saveData(currentSport,d);
+closeModal();
+renderMatch();
+}
+
+function formAddResult(){
+let d=loadData(currentSport);
+let opt=d.schedule.map((m,i)=>
+`<option value="${i}">${m.teamA} vs ${m.teamB}</option>`).join("");
+
+if(opt==""){alert("Belum ada match");return;}
+
+document.getElementById("modal").classList.remove("hidden");
+document.getElementById("modalContent").innerHTML=`
+<h3>Input Hasil</h3>
+<select id="idx">${opt}</select>
+<input id="sa" type="number" placeholder="Skor A">
+<input id="sb" type="number" placeholder="Skor B">
+<button onclick="saveResult()">Simpan</button>`;
+}
+
+function saveResult(){
+let d=loadData(currentSport);
+let m=d.schedule[idx.value];
+m.scoreA=parseInt(sa.value);
+m.scoreB=parseInt(sb.value);
+
+d.history.push({
+teamA:m.teamA,teamB:m.teamB,
+scoreA:m.scoreA,scoreB:m.scoreB,
+date:new Date().toLocaleString()
+});
+
+saveData(currentSport,d);
+closeModal();
+renderAll();
+}
+
+function formLogo(){
+let d=loadData(currentSport);
+let opt=d.teams.map((t,i)=>
+`<option value="${i}">${t.name}</option>`).join("");
+
+document.getElementById("modal").classList.remove("hidden");
+document.getElementById("modalContent").innerHTML=`
+<h3>Logo Tim</h3>
+<select id="tidx">${opt}</select>
+<input type="file" id="file">
+<button onclick="saveLogo()">Simpan</button>`;
+}
+
+function saveLogo(){
+let d=loadData(currentSport);
+let f=file.files[0];
+let r=new FileReader();
+r.onload=()=>{
+d.teams[tidx.value].logo=r.result;
+saveData(currentSport,d);
+closeModal();
+renderTable();
+}
+r.readAsDataURL(f);
+}
+
+document.getElementById("modal").onclick=e=>{
+if(e.target.id=="modal")closeModal();
+}
+</script>
+
+</body>
+</html>
